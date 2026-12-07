@@ -4,6 +4,14 @@
 
 **中文** · [English](#english)
 
+> **大多数看板：你去改卡片状态。**
+> **这个看板：会话在动，卡片自己走。**
+> 顺带记录 AI 与你的工时。
+
+![看板随会话自动流转](docs/demo.gif)
+
+<sub>上面是真实运行的录屏：发一条消息 → 卡片自动进入「进行中」→ 输出完成 → 自动进入「待验收」→ 追问 → 回到「进行中」→ 按 Esc 中止 → 进入「暂停」并标注原因。</sub>
+
 ![看板界面](docs/screenshot-board.png)
 
 ---
@@ -180,6 +188,10 @@ $DSH_HOME/data/dsh-kanban/board.json
 ---
 
 ## English
+
+> **Most boards: you move the card.**
+> **This one: the session moves, and the card follows.**
+> It also counts the AI's hours and yours.
 
 ### What it is
 

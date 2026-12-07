@@ -1,0 +1,102 @@
+{
+  "format": 1,
+  "title": {
+    "en": "kidd520wang-rgb DSH plugins",
+    "zh": "kidd520wang-rgb 的 DSH 插件"
+  },
+  "description": {
+    "en": "Plugins for DeepSeek Harness, starting with a session-driven kanban board.",
+    "zh": "DeepSeek Harness 插件集，第一个是会话驱动的看板。"
+  },
+  "metadata": {
+    "categories": {
+      "productivity": {
+        "title": {
+          "en": "Productivity",
+          "zh": "效率"
+        }
+      }
+    },
+    "labels": {
+      "kanban": {
+        "title": {
+          "en": "Kanban",
+          "zh": "看板"
+        }
+      },
+      "sessions": {
+        "title": {
+          "en": "Sessions",
+          "zh": "会话"
+        }
+      },
+      "time-tracking": {
+        "title": {
+          "en": "Time tracking",
+          "zh": "工时"
+        }
+      }
+    },
+    "sortKeys": {
+      "stars": {
+        "title": {
+          "en": "Stars",
+          "zh": "星标"
+        },
+        "order": "desc"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-kanban",
+      "title": {
+        "en": "Session Kanban",
+        "zh": "会话看板"
+      },
+      "description": {
+        "en": "Kanban board where every card links live sessions and session activity drives its status: running moves it to In progress, a normal finish to In review, an abort or crash to Paused with the cause shown. Also reports AI turn time, your prompt count and how often you were away.",
+        "zh": "任务看板，每张卡片关联真实会话，状态由会话活动自动驱动：开始输出进入「进行中」，正常结束进入「待验收」，中止或崩溃进入「暂停」并标注原因。同时统计算力工时、你的输入次数与中断次数。"
+      },
+      "icon": "https://github.com/kidd520wang-rgb/dsh-kanban/raw/eec6e6045b1265352a8b7765e31816566806ba99/icon.svg",
+      "author": "Kidd",
+      "homepage": "https://github.com/kidd520wang-rgb/dsh-kanban#readme",
+      "repository": {
+        "url": "https://github.com/kidd520wang-rgb/dsh-kanban",
+        "directory": ""
+      },
+      "metadata": {
+        "category": "productivity",
+        "keywords": [
+          "dsh",
+          "deepseek-harness",
+          "dsh-plugin",
+          "kanban",
+          "task-board",
+          "jira",
+          "cordis"
+        ],
+        "labels": [
+          "kanban",
+          "sessions",
+          "time-tracking"
+        ],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1796631460,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/kidd520wang-rgb/dsh-kanban",
+            "commit": "eec6e6045b1265352a8b7765e31816566806ba99"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
+        }
+      ]
+    }
+  ]
+}
