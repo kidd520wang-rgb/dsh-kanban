@@ -86,8 +86,10 @@ AI 一开始输出，卡片自动进入「进行中」；输出完成，自动�
 
 ```bash
 cd ~/.dsh/profiles/<你的 profile>
-npm install dsh-kanban
+npm install kidd520wang-rgb/dsh-kanban
 ```
+
+> npm 注册表上另有一个同名的 `dsh-kanban` 包，**与本项目无关**。上面这条命令直接从 GitHub 安装，不会装错。
 
 **第二步：启用**
 
@@ -255,8 +257,10 @@ Requires DSH `0.2.2-rc.5` or newer. No extra dependencies.
 
 ```bash
 cd ~/.dsh/profiles/<your-profile>
-npm install dsh-kanban
+npm install kidd520wang-rgb/dsh-kanban
 ```
+
+> There is an unrelated `dsh-kanban` on the npm registry. The command above installs straight from GitHub, so it cannot pick up the wrong package.
 
 **2. Enable it**
 
