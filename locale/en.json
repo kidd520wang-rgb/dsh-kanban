@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Kanban board",
+    "description": "A Jira-like task board where each card links one or more live sessions, and creating a task can create its session too. Session activity drives the card: running moves it to In progress, a normal finish to In review, and an abort, error, or crash to Paused with the cause shown. Five draggable columns, batch archiving of chosen sessions, and the owning task visible in every session header.",
+    "detail": "docs/DETAIL.md"
+  }
+}

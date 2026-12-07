@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build and test scratch space
+.tmp/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Board data is user content, never part of the plugin
+board.json
+board.json.*
+data/
+
+# Editor and OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local environment
+.env
+.env.*

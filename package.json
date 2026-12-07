@@ -1,0 +1,58 @@
+{
+  "name": "dsh-kanban",
+  "version": "2.0.0",
+  "description": "A Jira-like kanban board for DeepSeek Harness, where every task links one or more live sessions and session activity drives card status.",
+  "license": "MIT",
+  "author": "Kidd",
+  "type": "module",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "kanban",
+    "task-board",
+    "jira",
+    "cordis"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kidd520wang-rgb/dsh-kanban.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kidd520wang-rgb/dsh-kanban/issues"
+  },
+  "homepage": "https://github.com/kidd520wang-rgb/dsh-kanban#readme",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}
