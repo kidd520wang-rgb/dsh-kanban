@@ -1,6 +1,6 @@
 {
   "name": "dsh-kanban",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "A Jira-like kanban board for DeepSeek Harness, where every task links one or more live sessions and session activity drives card status.",
   "license": "MIT",
   "author": "Kidd",
