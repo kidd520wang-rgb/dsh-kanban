@@ -58,7 +58,7 @@
         "en": "Kanban board where every card links live sessions and session activity drives its status: running moves it to In progress, a normal finish to In review, an abort or crash to Paused with the cause shown. Also reports AI turn time, your prompt count and how often you were away.",
         "zh": "任务看板，每张卡片关联真实会话，状态由会话活动自动驱动：开始输出进入「进行中」，正常结束进入「待验收」，中止或崩溃进入「暂停」并标注原因。同时统计算力工时、你的输入次数与中断次数。"
       },
-      "icon": "https://github.com/kidd520wang-rgb/dsh-kanban/raw/eec6e6045b1265352a8b7765e31816566806ba99/icon.svg",
+      "icon": "https://github.com/kidd520wang-rgb/dsh-kanban/raw/v1.1.0/icon.svg",
       "author": "Kidd",
       "homepage": "https://github.com/kidd520wang-rgb/dsh-kanban#readme",
       "repository": {
@@ -91,6 +91,18 @@
             "type": "git",
             "url": "https://github.com/kidd520wang-rgb/dsh-kanban",
             "commit": "eec6e6045b1265352a8b7765e31816566806ba99"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
+        },
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1796717238,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/kidd520wang-rgb/dsh-kanban",
+            "tag": "v1.1.0"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
