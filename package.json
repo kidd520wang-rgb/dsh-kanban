@@ -37,7 +37,8 @@
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
-    "docs",
+    "docs/DETAIL.md",
+    "docs/market-index.json",
     "icon.svg",
     "README.md",
     "LICENSE"
