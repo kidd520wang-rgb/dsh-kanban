@@ -105,6 +105,15 @@ async function readBoard() {
  */
 let writeSeq = 0
 
+/** Rename failures worth retrying: another process held the target open. */
+const RENAME_RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES'])
+const RENAME_ATTEMPTS = 6
+
+/** Wait without holding a timer that keeps the process alive. */
+function pause(ms) {
+  return new Promise(resolve => { setTimeout(resolve, ms).unref?.() })
+}
+
 async function writeBoard(board) {
   const file = boardFile()
   await fs.mkdir(path.dirname(file), { recursive: true })
@@ -113,7 +122,26 @@ async function writeBoard(board) {
   // after the first had already moved the file.
   const temp = `${file}.tmp-${process.pid}-${++writeSeq}-${Math.random().toString(36).slice(2, 8)}`
   await fs.writeFile(temp, JSON.stringify(board, null, 2), 'utf8')
-  await fs.rename(temp, file)
+
+  // Windows refuses to replace a file another process has open without
+  // FILE_SHARE_DELETE. Antivirus and the search indexer do exactly that for a few
+  // milliseconds right after a file is written, which is when this rename runs.
+  // Seven orphaned `board.json.tmp-*` files proved it was happening repeatedly,
+  // each one a write that succeeded and a rename that did not.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(temp, file)
+      return
+    } catch (error) {
+      const retryable = RENAME_RETRY_CODES.has(error?.code)
+      if (!retryable || attempt >= RENAME_ATTEMPTS) {
+        // Never leave an orphan behind: the caller may recover and carry on.
+        await fs.rm(temp, { force: true }).catch(() => {})
+        throw error
+      }
+      await pause(20 * attempt)
+    }
+  }
 }
 
 function nowIso() {
@@ -783,7 +811,12 @@ function onSessionEvent(session, event) {
 
   if (event?.type === 'turn/start') {
     runningSessions.add(sessionId)
+    // `.catch` is load-bearing, not defensive habit. This promise used to be a
+    // bare `void`: a writeBoard failure became an unhandled rejection that the
+    // emitter's synchronous try/catch could not see, and it aborted app startup.
+    // A lost column move is cosmetic; it must never be fatal.
     void syncTasksForSession(sessionId, { status: 'in_progress', pauseReason: null })
+      .catch(() => { /* contained: see above */ })
     return
   }
 
@@ -794,6 +827,7 @@ function onSessionEvent(session, event) {
   // An unknown or fork-only reason changes nothing rather than guessing a column.
   if (!mapped) return
   void syncTasksForSession(sessionId, mapped)
+    .catch(() => { /* contained: see above */ })
 }
 
 /**
@@ -1237,12 +1271,19 @@ export function apply(ctx, config = {}) {
   // Session-driven status sync: a turn start moves linked cards to in progress,
   // and its end moves them to review (completed) or paused (anything else).
   // `session/event` is a Host-wide broadcast, so one listener covers every
-  // session, past and future. Containment inside the emitter means a failure here
-  // cannot affect the conversation.
+  // session, past and future. Containment here keeps a failure from reaching the
+  // conversation — but it has to cover both failure shapes: a synchronous throw
+  // AND a rejected promise. Catching only the former is what let a rename error
+  // escape and abort app startup.
   ctx.effect(
     () => ctx.on('session/event', (session, event) => {
       try {
-        onSessionEvent(session, event)
+        const result = onSessionEvent(session, event)
+        if (result && typeof result.then === 'function') {
+          void result.catch(error => {
+            ctx.logger?.warn?.(`dsh-kanban: session sync failed: ${String(error)}`)
+          })
+        }
       } catch (error) {
         ctx.logger?.warn?.(`dsh-kanban: session sync failed: ${String(error)}`)
       }

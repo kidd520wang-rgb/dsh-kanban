@@ -112,6 +112,15 @@ window.__ModuleLoader__.load({
      * per-session rows, keeping identity, title, priority, kind and a session
      * count — what a scan actually reads.
      */
+    /** Left/right half of a CSS padding shorthand, e.g. '13px 12px 12px' → '12px'. */
+    function horizontalPadding(shorthand) {
+      const parts = String(shorthand).trim().split(/\s+/)
+      if (parts.length === 4) return parts[1] + ' ' + parts[3]
+      if (parts.length === 3) return parts[1]
+      if (parts.length === 2) return parts[1]
+      return parts[0]
+    }
+
     const DENSITY_METRICS = {
       compact: {
         cardPadding: '7px 9px', cardGap: 5, listGap: 5,
@@ -266,6 +275,11 @@ window.__ModuleLoader__.load({
         retry: '重试',
         sessionArchiveFailed: '会话归档失败',
         sessionArchived: '已归档 {n} 个会话',
+        timeNow: '刚刚',
+        timeMinutes: '{n} 分钟前',
+        timeHours: '{n} 小时前',
+        timeDays: '{n} 天前',
+        timeMonths: '{n} 个月前',
         sessionRestored: '已恢复 {n} 个会话',
         sessionUnarchiveFailed: '会话恢复失败',
         sessionRenameFailed: '会话重命名失败',
@@ -369,10 +383,13 @@ window.__ModuleLoader__.load({
         change: 'Change',
         done: 'Done',
         noWorkspace: 'No workspace available; create one in the sidebar first',
-        crashed: 'Board failed to render',
-        retry: 'Retry',
         sessionArchiveFailed: 'Session archive failed',
         sessionArchived: 'Archived {n} session(s)',
+        timeNow: 'just now',
+        timeMinutes: '{n} min ago',
+        timeHours: '{n} h ago',
+        timeDays: '{n} d ago',
+        timeMonths: '{n} mo ago',
         sessionRestored: 'Restored {n} session(s)',
         sessionUnarchiveFailed: 'Session restore failed',
         sessionRenameFailed: 'Session rename failed',
@@ -385,12 +402,20 @@ window.__ModuleLoader__.load({
         priorityCritical: 'Critical',
         chip: 'Board task',
         total: 'Total',
-        tasks: 'tasks',
+        tasks: 'Tasks',
       },
     }
 
-    function fallbackT(key) {
-      return (COPY.zh && COPY.zh[key]) ?? key
+    /**
+     * Last-resort translate when the slot supplied none.
+     *
+     * Returns the key itself. That is intentionally ugly: a raw `colTodo` on
+     * screen points straight at a broken locale registration, whereas the old
+     * Chinese-reading fallback produced plausible text and hid the fault for
+     * months. Never add a language here.
+     */
+    function identityT(key) {
+      return key
     }
 
     async function rpc(method, args) {
@@ -444,7 +469,60 @@ window.__ModuleLoader__.load({
       return []
     }
 
-    /** A readable short identity for a session that has no title yet. */
+    /**
+ * Whether two session snapshots carry the same values.
+ *
+ * Deliberately compares only the fields the board renders; adding a field here
+ * must mean the UI reads it, otherwise a real change could be suppressed.
+ *
+ * @param a - previous rows.
+ * @param b - freshly built rows.
+ * @returns true when the arrays would render identically.
+ */
+function sameSessions(a, b) {
+  if (a === b) return true
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]
+    const y = b[i]
+    if (x.sessionId !== y.sessionId) return false
+    if (x.title !== y.title) return false
+    if (x.cwd !== y.cwd) return false
+    if (x.running !== y.running) return false
+    if (x.updatedAt !== y.updatedAt) return false
+    if (x.mainView !== y.mainView) return false
+  }
+  return true
+}
+
+/**
+ * Whether two workspace snapshots carry the same values.
+ *
+ * `sessionIds` is compared by content: a workspace gaining or losing a session must
+ * count as a change, because `guessWorkspace` reads it.
+ *
+ * @param a - previous rows.
+ * @param b - freshly built rows.
+ * @returns true when the arrays would render identically.
+ */
+function sameWorkspaces(a, b) {
+  if (a === b) return true
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]
+    const y = b[i]
+    if (x.workspaceId !== y.workspaceId) return false
+    if (x.path !== y.path) return false
+    if (x.title !== y.title) return false
+    const xs = x.sessionIds ?? []
+    const ys = y.sessionIds ?? []
+    if (xs.length !== ys.length) return false
+    for (let k = 0; k < xs.length; k++) if (xs[k] !== ys[k]) return false
+  }
+  return true
+}
+
+/** A readable short identity for a session that has no title yet. */
     function shortSessionId(id) {
       return String(id).replace(/^session-/, '').slice(0, 8)
     }
@@ -739,20 +817,29 @@ window.__ModuleLoader__.load({
       return id ? shortSessionId(id) : t('untitled')
     }
 
-    /** Short relative time for the card footer. */
-    function relativeTime(iso) {
+    /**
+     * Short relative time for the card footer.
+     *
+     * Takes `t` so the units follow the active locale. Hardcoding them here kept
+     * Chinese text on English boards — the most visible part of the mixed UI.
+     *
+     * @param iso - timestamp to describe.
+     * @param t - translate bound to this plugin's namespace.
+     * @returns a short label, or '' when the timestamp is unusable.
+     */
+    function relativeTime(iso, t) {
       if (!iso) return ''
       const then = Date.parse(iso)
       if (!Number.isFinite(then)) return ''
       const diff = Date.now() - then
       const min = Math.round(diff / 60000)
-      if (min < 1) return '刚刚'
-      if (min < 60) return min + ' 分钟前'
+      if (min < 1) return t('timeNow')
+      if (min < 60) return t('timeMinutes').replace('{n}', String(min))
       const hours = Math.round(min / 60)
-      if (hours < 24) return hours + ' 小时前'
+      if (hours < 24) return t('timeHours').replace('{n}', String(hours))
       const days = Math.round(hours / 24)
-      if (days < 30) return days + ' 天前'
-      return new Date(then).toLocaleDateString()
+      if (days < 30) return t('timeDays').replace('{n}', String(days))
+      return t('timeMonths').replace('{n}', String(Math.round(days / 30)))
     }
 
     /**
@@ -834,12 +921,12 @@ window.__ModuleLoader__.load({
             : String(this.state.error)
           return h('div', { style: S.page },
             h('div', { style: S.crash },
-              h('div', { style: S.crashTitle }, this.props.t ? this.props.t('crashed') : '看板渲染失败'),
+              h('div', { style: S.crashTitle }, this.props.t ? this.props.t('crashed') : 'crashed'),
               h('code', { style: S.crashMessage }, message),
               h('button', {
                 style: S.primaryBtn,
                 onClick: () => this.setState({ error: null }),
-              }, this.props.t ? this.props.t('retry') : '重试')))
+              }, this.props.t ? this.props.t('retry') : 'retry')))
         }
         return this.props.children
       }
@@ -853,7 +940,11 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------- board page
 
     function BoardPage(props) {
-      const t = props.t ?? fallbackT
+      // The slot synthesizes `t` from the `locale: NS` registration. There is
+      // deliberately no Chinese fallback here: it used to mask a failed
+      // dictionary registration and made the board look translated when it was
+      // showing raw key names. A missing `t` should be loud, not plausible.
+      const t = props.t ?? identityT
       const [tasks, setTasks] = React.useState([])
       const [sessions, setSessions] = React.useState(() => props.getSessions())
       const [workspaces, setWorkspaces] = React.useState(() => props.getWorkspaces())
@@ -926,8 +1017,13 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         const tick = () => {
-          setSessions(props.getSessions())
-          setWorkspaces(props.getWorkspaces())
+          // Keep the previous reference when the content is unchanged: React
+          // re-renders on identity, and a no-op poll used to repaint the board
+          // every five seconds regardless.
+          const nextSessions = props.getSessions()
+          setSessions(prev => (sameSessions(prev, nextSessions) ? prev : nextSessions))
+          const nextWorkspaces = props.getWorkspaces()
+          setWorkspaces(prev => (sameWorkspaces(prev, nextWorkspaces) ? prev : nextWorkspaces))
         }
         const timer = setInterval(tick, 5000)
         return () => clearInterval(timer)
@@ -1313,8 +1409,14 @@ window.__ModuleLoader__.load({
 
     /**
      * Density picker: three tiers, plus a note when the panel is too narrow to
-     * honour the chosen one. Without that note the board would silently look
-     * different from the button the user pressed.
+     * honour the chosen one.
+     *
+     * The highlight tracks `value` — the tier the user pressed — not `effective`,
+     * the tier actually in use. Highlighting `effective` made the control look
+     * broken: on a panel narrower than BOARD_MIN_WIDTH the board steps down a
+     * tier, so pressing 舒适 lit 标准 and pressing 标准 lit 紧凑. A segmented
+     * control must always show the selection; the downgrade is a separate fact,
+     * so the note names the tier actually applied.
      */
     function DensitySwitch(props) {
       const { t, value, effective, autoDowngraded, onChange } = props
@@ -1323,13 +1425,14 @@ window.__ModuleLoader__.load({
         h('div', { style: S.densitySeg },
           DENSITIES.map(tier => h('button', {
             key: tier,
-            style: tier === effective ? S.densityOn : S.densityOff,
-            className: tier === effective ? undefined : 'kb-btn',
+            style: tier === value ? S.densityOn : S.densityOff,
+            className: tier === value ? undefined : 'kb-btn',
             onClick: () => onChange(tier),
             title: t(DENSITY_KEYS[tier]),
           }, t(DENSITY_KEYS[tier])))),
         autoDowngraded
-          ? h('span', { style: S.densityNote, title: t('densityAutoHint') }, t('densityAuto'))
+          ? h('span', { style: S.densityNote, title: t('densityAutoHint') },
+            t('densityAuto') + ' · ' + t(DENSITY_KEYS[effective]))
           : null)
     }
 
@@ -1341,12 +1444,16 @@ window.__ModuleLoader__.load({
       // tightens together rather than only the cards.
       const columnStyle = {
         ...S.column,
-        padding: m.columnPadding,
-        gap: m.columnGap,
+        // Horizontal padding stays on the section so the fixed header shares the
+        // card inset; vertical spacing moves inside (header paddingBottom and the
+        // scroll region's paddingTop) so the header can stay put.
+        padding: '0 ' + horizontalPadding(m.columnPadding) + ' 0',
+        gap: 0,
       }
       return h('section', {
         style: over ? { ...columnStyle, ...S.columnOver } : columnStyle,
-        className: 'kb-scroll',
+        // Drag handlers stay on the whole column so dropping works anywhere in it,
+        // including the fixed header.
         onDragOver: (event) => {
           event.preventDefault()
           if (!over) setOver(true)
@@ -1359,17 +1466,22 @@ window.__ModuleLoader__.load({
           if (id) props.onDropTask(id)
         },
       },
-      h('div', { style: S.columnHead },
-        h('span', { style: { ...S.dot, background: column.accent } }),
-        h('span', { style: S.columnTitle }, t(column.key)),
-        h('span', { style: S.columnCount }, String(tasks.length))),
-      // At compact density the hint is the first thing to go: it repeats the
-      // column title in a sentence and costs a full line per column.
-      m.showDesc ? h('p', { style: S.columnHint }, t(column.hint)) : null,
-      h('div', { style: { ...S.cardList, gap: m.listGap } },
-        tasks.length === 0
-          ? h('div', { style: S.columnEmpty }, t('emptyColumn'))
-          : tasks.map(task => h(Card, { ...props, key: task.id, t, column, task, metrics: m }))))
+      // Fixed header: the column identity must stay readable while its cards
+      // scroll, otherwise a long column loses its label.
+      h('div', { style: S.columnHeader },
+        h('div', { style: S.columnHead },
+          h('span', { style: { ...S.dot, background: column.accent } }),
+          h('span', { style: S.columnTitle }, t(column.key)),
+          h('span', { style: S.columnCount }, String(tasks.length))),
+        // At compact density the hint is the first thing to go: it repeats the
+        // column title in a sentence and costs a full line per column.
+        m.showDesc ? h('p', { style: S.columnHint }, t(column.hint)) : null),
+      // Only this region scrolls.
+      h('div', { style: { ...S.columnScroll, gap: m.listGap }, className: 'kb-scroll' },
+        h('div', { style: { ...S.cardList, gap: m.listGap } },
+          tasks.length === 0
+            ? h('div', { style: S.columnEmpty }, t('emptyColumn'))
+            : tasks.map(task => h(Card, { ...props, key: task.id, t, column, task, metrics: m })))))
     }
 
     function Card(props) {
@@ -1387,14 +1499,10 @@ window.__ModuleLoader__.load({
       }
 
       const linked = sessionRowsFor(task, sessions)
-      // A session may belong to only one task, so both the sessions this card
-      // holds and the ones another live card holds are unavailable.
-      const claimed = Array.isArray(props.claimed) ? props.claimed : []
-      const available = sessions.filter(summary =>
-        !task.sessionIds.includes(summary.sessionId) && !claimed.includes(summary.sessionId))
-      // Render as unavailable instead of silently hiding, so the reason is visible.
-      const takenByOthers = sessions.filter(summary =>
-        !task.sessionIds.includes(summary.sessionId) && claimed.includes(summary.sessionId))
+      // The picker's candidate lists are computed by BoardPage when it opens the
+      // picker (see onRequestPicker). Computing them here as well meant two full
+      // scans of every session per card per render, and the results were never
+      // read — the card only needs `linked`.
       const accent = PRIORITY_COLORS[task.priority] ?? PRIORITY_COLORS.medium
       const m = props.metrics ?? DENSITY_METRICS.standard
 
@@ -1497,7 +1605,7 @@ window.__ModuleLoader__.load({
             onCancel: () => setDeleting(false),
           })
           : h('div', { style: S.cardFooter },
-            h('span', { style: S.time }, relativeTime(task.updatedAt)),
+            h('span', { style: S.time }, relativeTime(task.updatedAt, t)),
             h('button', { style: S.tinyBtn, onClick: () => props.onEdit(task.id) }, t('edit')),
             h('button', { style: S.tinyBtn, onClick: () => setArchiving(true) }, t('archive')),
             h('button', { style: S.tinyDanger, onClick: () => setDeleting(true) }, t('remove'))),
@@ -1694,7 +1802,7 @@ window.__ModuleLoader__.load({
         h('code', { style: S.taskId }, task.id),
         h('span', { style: S.archivedTitle }, task.title),
         h('span', { style: S.archivedMeta }, t('sessions') + ' ' + linked.length),
-        h('span', { style: S.archivedMeta }, relativeTime(task.archivedAt ?? task.updatedAt)),
+        h('span', { style: S.archivedMeta }, relativeTime(task.archivedAt ?? task.updatedAt, t)),
         h('button', { style: S.tinyBtn, onClick: () => props.onRestore(task) }, t('restore')),
         h('button', { style: S.tinyDanger, onClick: () => setConfirming(true) }, t('remove')))
     }
@@ -2007,7 +2115,7 @@ window.__ModuleLoader__.load({
 
     /** Session header chip naming the tasks this session belongs to. */
     function SessionTaskChip(props) {
-      const t = props.t ?? fallbackT
+      const t = props.t ?? identityT
       const sessionId = props.sessionId
       const [tasks, setTasks] = React.useState([])
 
@@ -2237,13 +2345,27 @@ window.__ModuleLoader__.load({
         overflowX: 'auto', overflowY: 'hidden',
       },
       column: {
-        display: 'flex', flexDirection: 'column', gap: 9, minHeight: 0,
-        padding: '13px 12px 12px', borderRadius: 8,
-        background: T.panel,
+        display: 'flex', flexDirection: 'column', gap: 0, minHeight: 0,
+        borderRadius: 8, background: T.panel,
         border: '1px solid ' + T.line,
         boxShadow: '0 2px 5px -1px ' + T.shadow + ', 0 1px 3px -1px rgba(0, 0, 0, .08)',
-        overflowY: 'auto',
+        // The column itself must not scroll: only `columnScroll` does, so the
+        // header can stay put.
+        overflow: 'hidden',
         transition: 'box-shadow .14s ease, border-color .14s ease',
+      },
+      columnHeader: {
+        display: 'flex', flexDirection: 'column', gap: 4,
+        flexShrink: 0,
+        // Top inset lives here now that the section has no vertical padding.
+        paddingTop: 13, paddingBottom: 9,
+      },
+      columnScroll: {
+        display: 'flex', flexDirection: 'column',
+        flex: '1 1 auto', minHeight: 0, overflowY: 'auto',
+        // Faint separator so the cards clearly begin under the fixed header.
+        borderTop: '1px solid ' + T.lineSoft,
+        paddingTop: 9, paddingBottom: 12,
       },
       columnOver: {
         borderColor: T.accent,
@@ -2578,13 +2700,16 @@ window.__ModuleLoader__.load({
     // --------------------------------------------------------------------- plugin
 
     return {
-      inject: ['slots'],
+      // `locale` is required, not optional: cordis only resolves a declared service
+      // before apply() runs. Without it the registration below was skipped and every
+      // lookup degraded to a raw key. `slots` renders; `locale` translates.
+      inject: ['slots', 'locale'],
       apply(ctx) {
-        ctx.effect(() => {
-          const locale = ctx.get('locale')
-          if (!locale || typeof locale.register !== 'function') return () => {}
-          return locale.register(NS, COPY)
-        }, 'dsh-kanban: locale')
+        // Reads the active locale on every call, so the sidebar label and the panel
+        // never disagree about the language.
+        const boundT = ctx.locale.bind(NS)
+
+        ctx.effect(() => ctx.locale.register(NS, COPY), 'dsh-kanban: locale')
 
         ctx.slots.inject('main', function* () {
           yield ctx.slots.register({
@@ -2610,7 +2735,7 @@ window.__ModuleLoader__.load({
           name: 'sidebar.panellist',
           id: PANEL_ID,
           order: 0,
-          label: () => fallbackT('panel'),
+          label: () => boundT('panel'),
           locale: NS,
         }, PanelIcon))
 
